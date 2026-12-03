@@ -92,7 +92,8 @@ export async function saveProduct(id: string | null, revision: number | null, _p
     const name = readText(form, "name", "Product name", 90);
     const description = readText(form, "description", "Description", 1600);
     const alt = readText(form, "alt", "Main photo description", 160);
-    const category = categories.find(({ id }) => id === form.get("category"));
+    const categoryInput = form.get("category");
+    const category = categories.find(({ id }) => id === categoryInput)?.id ?? (categoryInput === original?.category ? original?.category : undefined);
     if (!category) throw inputError("Choose a category from the list.");
     const variants = readVariants(form, original);
     const option = readText(form, "option", "Variant label", 25, variants.length > 1);
@@ -108,7 +109,7 @@ export async function saveProduct(id: string | null, revision: number | null, _p
 
     const product: Product = {
       id: id ?? newProductId(name),
-      name, description, alt, detailAlt, category: category.id, variants,
+      name, description, alt, detailAlt, category, variants,
       option: option || undefined,
       badge: readText(form, "badge", "Badge", 25, false) || undefined,
       featured: form.get("featured") === "on",

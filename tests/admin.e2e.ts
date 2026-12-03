@@ -13,11 +13,11 @@ test("protects the portal and saves, publishes, and unpublishes a real listing",
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("heading", { name: "Product listings" })).toBeVisible();
   await page.getByRole("link", { name: "Add product" }).click();
-  await page.getByLabel("Product name").fill("Test Porch Planter");
-  await page.getByLabel("Category").selectOption("planters");
-  await page.getByLabel("Description", { exact: true }).fill("A planter listed by the admin portal test.");
-  await page.getByLabel("Main photo", { exact: true }).setInputFiles("public/images/terracotta.webp");
-  await page.getByLabel("Main photo description").fill("Orange clay planter");
+  await page.getByLabel("Product name").fill("Test Studio Shirt");
+  await page.getByLabel("Category").selectOption("shirts");
+  await page.getByLabel("Description", { exact: true }).fill("A shirt listed by the admin portal test.");
+  await page.getByLabel("Main photo", { exact: true }).setInputFiles("public/images/striped-poplin.webp");
+  await page.getByLabel("Main photo description").fill("Blue striped shirt");
   await page.getByLabel("Price (USD)").fill("25");
   await page.getByLabel("Stock", { exact: true }).fill("5");
   await page.getByRole("button", { name: "Add variant" }).click();
@@ -29,20 +29,20 @@ test("protects the portal and saves, publishes, and unpublishes a real listing",
   await page.getByRole("button", { name: "Save product" }).click();
 
   await expect(page.getByRole("status")).toContainText("Product saved");
-  const listing = page.getByRole("row").filter({ hasText: "Test Porch Planter" });
+  const listing = page.getByRole("row").filter({ hasText: "Test Studio Shirt" });
   await expect(listing).toContainText("Draft");
-  const editor = listing.getByRole("link", { name: "Edit Test Porch Planter" });
+  const editor = listing.getByRole("link", { name: "Edit Test Studio Shirt" });
   const productId = (await editor.getAttribute("href"))!.split("/").at(-1)!;
   const productPath = "/products/" + productId;
 
   const shopper = await browser.newPage({ baseURL });
   try {
-    await shopper.goto("/shop?q=Test+Porch+Planter");
+    await shopper.goto("/shop?q=Test+Studio+Shirt");
     await expect(shopper.getByText("0 products", { exact: true })).toBeVisible();
     await shopper.goto(productPath);
     await expect(shopper.getByRole("heading", { name: "Page not found" })).toBeVisible();
     await editor.click();
-    const draftImage = page.getByRole("img", { name: "Orange clay planter" });
+    const draftImage = page.getByRole("img", { name: "Blue striped shirt" });
     await expect.poll(() => draftImage.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(0);
     const imagePath = await draftImage.getAttribute("src");
     expect((await shopper.request.get(imagePath!)).status()).toBe(404);
@@ -50,10 +50,10 @@ test("protects the portal and saves, publishes, and unpublishes a real listing",
     await page.getByRole("button", { name: "Save product" }).click();
     await expect(listing).toContainText("Published");
 
-    await shopper.goto("/shop?q=Test+Porch+Planter");
-    await shopper.getByRole("link", { name: /test porch planter/i }).click();
-    await expect(shopper.getByRole("heading", { name: "Test Porch Planter" })).toBeVisible();
-    const productPhoto = shopper.getByRole("img", { name: "Orange clay planter" });
+    await shopper.goto("/shop?q=Test+Studio+Shirt");
+    await shopper.getByRole("link", { name: /test studio shirt/i }).click();
+    await expect(shopper.getByRole("heading", { name: "Test Studio Shirt" })).toBeVisible();
+    const productPhoto = shopper.getByRole("img", { name: "Blue striped shirt" });
     await expect.poll(() => productPhoto.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(0);
     await shopper.getByRole("radio", { name: "Large" }).check();
     await shopper.getByRole("button", { name: "Add to Cart" }).click();

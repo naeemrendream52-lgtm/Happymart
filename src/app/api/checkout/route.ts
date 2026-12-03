@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { CartPricingError, checkoutMode, configuredOrigin, createStripeSession, demoCookie, encodeDemoReceipt, makeReceipt, priceCart, stripeCookie, uuidPattern } from "@/lib/orders";
 
+import { isStoreCurrency } from "@/lib/pricing";
+import { getStoreMarket } from "@/lib/store-market";
+
 function failure(error: string, status: number) {
   return NextResponse.json({ error }, { status, headers: { "Cache-Control": "no-store" } });
 }
@@ -13,7 +16,7 @@ export async function POST(request: NextRequest) {
   if (request.headers.get("origin") !== origin) return failure("Checkout must be started from the store.", 403);
   if (!request.headers.get("content-type")?.startsWith("application/json")) return failure("Expected a JSON request.", 415);
 
-  let input: { id?: unknown; lines?: unknown; email?: unknown };
+  let input: { id?: unknown; lines?: unknown; email?: unknown; quote?: { currency?: unknown; subtotal?: unknown } };
   try {
     const body = await request.text();
     if (body.length > 10000) return failure("Your order is too large.", 413);
@@ -25,11 +28,21 @@ export async function POST(request: NextRequest) {
 
   let receipt;
   try {
-    receipt = makeReceipt(input.id, await priceCart(input.lines));
+    const { pricing } = await getStoreMarket();
+    receipt = makeReceipt(input.id, await priceCart(input.lines, pricing), pricing.currency);
   } catch (error) {
     if (error instanceof CartPricingError) return failure(error.message, 400);
     console.error("Checkout catalog lookup failed", error);
     return failure("The catalog is temporarily unavailable. Try again in a moment.", 503);
+  }
+
+  if (input.quote !== undefined) {
+    if (!input.quote || !isStoreCurrency(input.quote.currency) || !Number.isSafeInteger(input.quote.subtotal)) {
+      return failure("Please refresh checkout and review your order.", 400);
+    }
+    if (input.quote.currency !== receipt.currency || input.quote.subtotal !== receipt.total) {
+      return failure("Your prices have changed. Review the updated total and try again.", 409);
+    }
   }
 
   const cookieOptions = {

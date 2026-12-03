@@ -1,11 +1,12 @@
 import "server-only";
 import { resolveLine } from "@/lib/cart-lines";
 import type { CartLine } from "@/lib/cart-lines";
-import { currency } from "@/lib/catalog";
+import { baseCurrency, isStoreCurrency, localAmount } from "@/lib/pricing";
+import type { Pricing, StoreCurrency } from "@/lib/pricing";
 import { getPublishedProducts } from "@/lib/catalog-db";
 
 export type OrderItem = CartLine & { name: string; variant: string; unitPrice: number };
-export type Receipt = { id: string; items: OrderItem[]; total: number };
+export type Receipt = { id: string; items: OrderItem[]; total: number; currency: StoreCurrency };
 
 export const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export const sessionPattern = /^cs_test_[a-zA-Z0-9_]{10,200}$/;
@@ -27,7 +28,7 @@ export function configuredOrigin() {
 
 export class CartPricingError extends Error {}
 
-export async function priceCart(input: unknown): Promise<OrderItem[]> {
+export async function priceCart(input: unknown, pricing: Pricing): Promise<OrderItem[]> {
   if (!Array.isArray(input) || input.length < 1 || input.length > 25) throw new CartPricingError("Choose up to 25 different items before checking out.");
   const seen = new Set<string>();
   const products = await getPublishedProducts();
@@ -45,13 +46,15 @@ export async function priceCart(input: unknown): Promise<OrderItem[]> {
 
     return {
       productId: resolved.product.id, variantId: resolved.variant.id, name: resolved.product.name,
-      variant: resolved.variant.name, unitPrice: resolved.variant.price, quantity: resolved.quantity,
+      variant: resolved.variant.name, unitPrice: localAmount(resolved.variant.price, pricing), quantity: resolved.quantity,
     };
   });
 }
 
-export function makeReceipt(id: string, items: OrderItem[]): Receipt {
-  return { id, items, total: items.reduce((total, item) => total + item.unitPrice * item.quantity, 0) };
+export function makeReceipt(id: string, items: OrderItem[], currency: StoreCurrency): Receipt {
+  const total = items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
+  if (!Number.isSafeInteger(total)) throw new CartPricingError("This order is too large. Reduce the quantities and try again.");
+  return { id, items, total, currency };
 }
 
 type StripeSession = {
@@ -64,7 +67,7 @@ type StripeSession = {
   currency: string | null;
   amount_total: number | null;
   client_reference_id: string | null;
-  metadata: { storefront?: string } | null;
+  metadata: { storefront?: string; order_currency?: string } | null;
 };
 
 type StripeLine = {
@@ -93,16 +96,18 @@ export async function createStripeSession(receipt: Receipt, email: string) {
   const form = new URLSearchParams({
     mode: "payment",
     "payment_method_types[0]": "card",
+    "adaptive_pricing[enabled]": "false",
     success_url: origin + "/order-confirmation?session_id={CHECKOUT_SESSION_ID}",
     cancel_url: origin + "/checkout?canceled=1",
     client_reference_id: receipt.id,
     customer_email: email,
     "metadata[storefront]": "happy-mart",
+    "metadata[order_currency]": receipt.currency,
   });
   receipt.items.forEach((item, index) => {
     const root = "line_items[" + index + "]";
     form.set(root + "[quantity]", String(item.quantity));
-    form.set(root + "[price_data][currency]", currency.toLowerCase());
+    form.set(root + "[price_data][currency]", receipt.currency.toLowerCase());
     form.set(root + "[price_data][unit_amount]", String(item.unitPrice));
     form.set(root + "[price_data][product_data][name]", item.name + " · " + item.variant);
     form.set(root + "[price_data][product_data][metadata][product_id]", item.productId);
@@ -124,7 +129,10 @@ export async function verifyStripeReceipt(sessionId: string, receiptId: string) 
   if (session.livemode || session.mode !== "payment" || session.client_reference_id !== receiptId ||
       session.metadata?.storefront !== "happy-mart" || session.status === "expired") return { status: "missing" } as const;
   if (session.status !== "complete" || session.payment_status !== "paid") return { status: "pending" } as const;
-  if (session.currency !== currency.toLowerCase()) throw new Error("Unexpected order currency.");
+  const orderCurrency = session.currency?.toUpperCase();
+  if (!isStoreCurrency(orderCurrency) || (session.metadata?.order_currency && session.metadata.order_currency !== orderCurrency)) {
+    throw new Error("Unexpected order currency.");
+  }
 
   const { data, has_more } = await stripeFetch<{ data: StripeLine[]; has_more: boolean }>(
     "checkout/sessions/" + sessionId + "/line_items?limit=100&expand%5B%5D=data.price.product",
@@ -132,7 +140,7 @@ export async function verifyStripeReceipt(sessionId: string, receiptId: string) 
   if (has_more || !data.length) throw new Error("Invalid checkout line items.");
   const items = data.map(({ quantity, price }) => {
     const metadata = price.product.metadata;
-    if (!price.unit_amount || price.currency !== currency.toLowerCase() || !quantity || !metadata.product_id || !metadata.variant_id || !metadata.variant) {
+    if (!price.unit_amount || price.currency !== session.currency || !quantity || !metadata.product_id || !metadata.variant_id || !metadata.variant) {
       throw new Error("Could not verify the checkout items.");
     }
     return {
@@ -144,7 +152,7 @@ export async function verifyStripeReceipt(sessionId: string, receiptId: string) 
       quantity,
     };
   });
-  const receipt = makeReceipt(receiptId, items);
+  const receipt = makeReceipt(receiptId, items, orderCurrency);
   if (receipt.total !== session.amount_total) throw new Error("Could not verify the checkout total.");
   return { status: "paid", receipt } as const;
 }
@@ -164,7 +172,8 @@ export function readDemoReceipt(id: string, value?: string): Receipt | null {
       receipt.items.some((item: OrderItem) => !item || typeof item.productId !== "string" || typeof item.variantId !== "string" ||
         typeof item.name !== "string" || typeof item.variant !== "string" || !Number.isSafeInteger(item.unitPrice) ||
         item.unitPrice < 0 || !Number.isSafeInteger(item.quantity) || item.quantity < 1)) return null;
-    return makeReceipt(id, receipt.items);
+    const currency = receipt.currency === undefined ? baseCurrency : receipt.currency;
+    return isStoreCurrency(currency) ? makeReceipt(id, receipt.items, currency) : null;
   } catch { return null; }
 }
 

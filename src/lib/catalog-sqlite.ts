@@ -7,6 +7,7 @@ import { products as seedProducts } from "@/lib/catalog";
 import type { Product } from "@/lib/catalog";
 import type { CatalogImage, CatalogListing } from "@/lib/catalog-records";
 import { mediaUrl } from "@/lib/catalog-records";
+import { menswearCatalogVersion, retiredSampleIds } from "@/lib/catalog-upgrade";
 
 type ProductRow = { body: string; is_published: number; revision: number };
 
@@ -41,6 +42,19 @@ function catalogDatabase() {
           for (const product of seedProducts) insert.run(product.id, JSON.stringify(product));
           db.exec("INSERT INTO catalog_setup (version) VALUES (1)");
         }
+      });
+    }
+    if (!db.prepare("SELECT version FROM catalog_setup WHERE version = ?").get(menswearCatalogVersion)) {
+      transaction(db, () => {
+        const version = db.prepare("INSERT OR IGNORE INTO catalog_setup (version) VALUES (?)").run(menswearCatalogVersion);
+        if (!version.changes) return;
+
+        const placeholders = retiredSampleIds.map(() => "?").join(", ");
+        db.prepare("UPDATE catalog_products SET is_published = 0, revision = revision + 1 WHERE revision = 1 AND is_published = 1 AND id IN (" + placeholders + ")")
+          .run(...retiredSampleIds);
+
+        const insert = db.prepare("INSERT INTO catalog_products (id, body, is_published) VALUES (?, ?, 1) ON CONFLICT (id) DO NOTHING");
+        for (const product of seedProducts) insert.run(product.id, JSON.stringify(product));
       });
     }
   } catch (error) {

@@ -3,8 +3,8 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "Happy Mart | Make room for green", template: "%s | Happy Mart" },
-  description: "Shop indoor plants, pots, and plant care essentials for the spaces you live in.",
+  title: { default: "Happy Mart | Everyday menswear", template: "%s | Happy Mart" },
+  description: "Shop men’s shirts, polos, trousers, jeans, activewear, three-piece suits, and winter layers.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

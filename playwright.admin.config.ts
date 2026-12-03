@@ -17,6 +17,7 @@ export default defineConfig({
       CATALOG_DB_PATH: ".next/admin-test-" + process.pid + ".sqlite",
       SITE_URL: baseURL,
       STRIPE_SECRET_KEY: "",
+      STORE_DEFAULT_COUNTRY: "",
       MYSQL_URL: process.env.MYSQL_TEST_URL ?? "",
     },
     timeout: 45000,

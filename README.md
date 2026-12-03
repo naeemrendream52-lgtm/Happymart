@@ -1,6 +1,6 @@
 # Happy Mart
 
-Happy Mart is a responsive houseplant and plant-care storefront built with Next.js App Router, TypeScript, and Tailwind CSS. The seed catalog contains nine products across houseplants, pots and planters, and plant care. Prices are in USD.
+Happy Mart is a responsive menswear storefront built with Next.js App Router, TypeScript, and Tailwind CSS. Its sample catalog includes 12 items across shirts and polos, pants and jeans, activewear, three-piece suits, and winter layers. Base prices are stored in USD.
 
 ## Run locally
 
@@ -61,6 +61,16 @@ With `MYSQL_URL` blank, the app creates or reopens `data/catalog.sqlite`. Set `C
 
 If this Windows workspace has the local portable MySQL instance provisioned, restart it in its own PowerShell terminal using `& '.\data\mysql-local\start.cmd'` before starting Next.js.
 
+## Country-based prices
+
+Catalog and admin prices are stored in USD. The storefront selects a supported shopping currency using the visitor's country header, then the browser's language region, then `STORE_DEFAULT_COUNTRY`. It shows USD when a country has no supported currency. Shoppers can override the currency from the globe control in the header and select **Automatic** to follow country detection again.
+
+Vercel, Cloudflare, and CloudFront country headers are recognized. If your reverse proxy provides a different country header, set `STOREFRONT_COUNTRY_HEADER` to its name and configure the proxy to supply the visitor's two-letter country code. Localhost does not have a proxy-provided country by default.
+
+Rates come from [Frankfurter](https://frankfurter.dev/) and refresh at most every six hours per server process. A cached rate less than 24 hours old can cover a temporary outage. If a rate is unavailable, the storefront displays a notice and prices in USD. You can set specific rates on the server with `STORE_FX_RATES`, a JSON object mapping currency codes to units per USD. Review configured rates before accepting payments.
+
+Price-filter URLs carry the currency of the range. Checkout independently recalculates current prices, and order confirmations retain the order currency. With Stripe test mode configured, Checkout is created in that currency. Verify the currencies your Stripe account supports before accepting live payments. [Stripe currency support](https://docs.stripe.com/currencies)
+
 ## Enable Stripe test checkout
 
 Copy `.env.example` to `.env.local`. In PowerShell use `Copy-Item .env.example .env.local`. Set `STRIPE_SECRET_KEY` to a Stripe sandbox secret key and set `SITE_URL` to the exact store origin, with HTTPS outside local development. Restart Next.js and open that exact origin. The storefront sends shoppers to Stripe-hosted Checkout and uses Stripe’s server API to verify completed payment and retrieve the purchased line items. Use Stripe’s published test card details. Leaving the key blank restores demo checkout.
@@ -92,7 +102,7 @@ The Playwright suite starts the production build on localhost port 3100 in demo 
 
 ## Update the catalog
 
-Use the admin portal to maintain the active catalog. Edit [src/lib/catalog.ts](src/lib/catalog.ts) to change the sample products for new databases or adjust the three category labels and store currency. Existing database entries are edited in the portal. Prices in the seed source are stored as integer cents.
+Use the admin portal to maintain the active catalog. Edit [src/lib/catalog.ts](src/lib/catalog.ts) to change the sample products for new databases or adjust the three category labels and store currency. Existing database entries are edited in the portal. The menswear upgrade adds the 12 sample garments once and moves unchanged products from the previous sample catalog to Draft. Products with admin edits and products created in the portal retain their existing data and visibility. Prices in the seed source are stored as integer cents.
 
 ## Before accepting live orders
 
@@ -105,22 +115,27 @@ See [Next.js setup](https://nextjs.org/docs/app/getting-started/installation), [
 
 ## Sample imagery
 
-The built-in ImageGen tool produced the imagery in `public/images/`. The hero prompt requested a photoreal editorial scene of a mature monstera, trailing pothos, and rubber plant on a walnut console, with olive-cream plaster and strong side sunlight. The catalog prompt requested a nine-item studio contact sheet with a pale sage backdrop, featuring the five houseplants, two planters, green watering can, and brass mister used in the catalog. A second studio contact sheet requested close-up foliage and material details for the same nine products. The photos were exported as WebP assets.
-
+The built-in ImageGen tool produced the [menswear hero and product photos](public/images). The hero is a fashion editorial photographed in a concrete studio, and each of the 12 garments has a studio photo and a close-up. The assets are optimized WebP files.
 
 <details>
 <summary>ImageGen prompts</summary>
 
-**Hero**
+**Menswear hero**
 
-Photoreal editorial houseplant store hero photo, landscape 3:2. A large mature lush monstera deliciosa in a warm terracotta pot at the right, leafy potted pothos and rubber plant at left, all grouped on a walnut console against a pale warm olive cream plaster wall. Strong side sunlight and beautiful layered leaf shadows, rich dark forest greens, understated analog interior magazine aesthetic. Show the entire plant arrangement, foreground pots visible, close intimate room vignette. Full bleed, realistic textures, no text, no labels, no people.
+```text
+Photoreal fashion editorial campaign hero photograph only, no typography or branding. Landscape 3:2. A stylish South Asian male in his late twenties, slightly wavy dark hair, no sunglasses, wearing an open charcoal wool overshirt over a warm ivory crew-neck knit and relaxed dark tailored trousers. Hips to head editorial framing with generous breathing room above head, figure centered horizontally at roughly 60% and shoulders readable. He looks slightly off-camera with a quiet grounded expression, one hand in pocket. Set in a modern sandstone and warm gray concrete brutalist studio with one diagonal shaft of amber daylight from upper right and soft film grain, high-end independent menswear catalog art direction, authentic skin and fabric textures, warm shadow tones and architectural composition, simple uncluttered background. Keep his entire head visible and put visual interest at center, no logos, no words, no graphics, no watermarks.
+```
 
-**Product photography**
+**Catalog photography**
 
-Create a single photographic catalog contact sheet in landscape 3:2 aspect ratio with precisely 3 columns by 3 rows, each cell equal-sized with no gap or frames, each for a distinct e-commerce item, coherent warm pale sage studio backdrop, natural side light, centered objects with generous empty margins in each cell, no text anywhere. Row 1 left to right: potted monstera deliciosa with distinct broad split leaves in tan pot; snake plant with straight variegated yellow edged leaves in ivory pot; golden pothos with cascading heart leaves in warm clay pot. Row 2 left to right: upright rubber plant with dark oval leaves in beige pot; ZZ plant stems filled with glossy paired leaflets in sage pot; a standalone matte cream ribbed ceramic cylinder planter atop its saucer, no plant. Row 3 left to right: freestanding orange terracotta pot with saucer without plant; matte dark forest green metal watering can with long narrow spout; aged brass bulb plant mister with pump. Keep every object fully within its own cell, no objects across borders. Commercial realistic product photo style.
+```text
+Create ONE photoreal men's fashion ecommerce product photography contact sheet, exact 4 columns × 3 rows, perfectly regular nonoverlapping tiles, landscape 4:3 overall with square cells, no panels/borders/gutters, NO text labels or watermarks. Every garment entirely contained within its own square tile with clear empty margins, centered, photographed on a pale warm greige seamless studio background, subtle soft editorial lighting. All 12 images must be true ghost mannequin or elevated flat lay showing front, no bodies or faces. Exact order left to right: row 1 (1) ivory long-sleeve Oxford button-down shirt (2) pale blue-and-white vertically pinstriped long-sleeve poplin button-down shirt (3) deep midnight-navy short-sleeve piqué polo shirt (4) olive tapered cotton chinos full front; row 2 (5) charcoal pleated tailored trousers full front (6) indigo straight-leg dark blue jeans full front (7) washed black slim-tapered jeans full front (8) heather-stone short-sleeve technical activewear tee; row 3 (9) graphite tapered tech track joggers full front with zip pockets (10) coordinated full charcoal three-piece suit ensemble arranged with jacket, visibly separate matching waistcoat underneath and matching folded trousers beside, no shirt or tie required (11) black quilted matte nylon puffer jacket (12) tobacco brown wool-blend button-front overshirt jacket. Keep tiles in order and ensure every row is exactly equal height. Realistic catalog photography and tactile fabric, natural shadows, consistent neutral background. Garments should fill 75 percent of each tile height with adequate empty margins.
+```
 
-**Gallery close-ups**
+**Garment close-ups**
 
-Photoreal commercial houseplant e-commerce photography contact sheet, landscape 3:2, precisely 3 columns by 3 rows of equal cells, no borders, no text. Nine alternate product details, tight camera crops showing material or foliage, centered, one subject per cell, soft natural side light and a pale sage backdrop for every cell. Row 1: detail of two richly green deeply split Monstera deliciosa leaves; tight details of yellow-edged striped upright snake plant leaves; detail of golden pothos vine with heart-shaped golden variegated leaves. Row 2: closeup of dark glossy oval rubber plant leaves; closeup of fleshy polished ZZ leaflets on stems; angled close view of the cream ribbed cylindrical ceramic planter lip and its texture. Row 3: close oblique view of the warm orange terracotta pot rim and rough clay; close angled view of the matte dark forest-green metal watering can handle, fill opening, and start of spout; angled detail of antique round brass plant mister with its pump and finger loop. Keep each composition in its own cell with no objects shared between cells.
+```text
+Make ONE 12-image photographic ecommerce close-up contact sheet, landscape 4:3 overall, EXACT equal regular 4 columns by 3 rows, square tiles, without gutters labels rules or typography. Menswear textile macro detail photography, warm studio light coherent gentle shadows, realistic weave. Each distinct subject stays within its tile. Exact order left to right: row 1 (1) ivory Oxford shirt button-down collar with crisscross cotton texture (2) light blue and white vertical pinstripe poplin cuff and white button (3) deep midnight navy piqué polo knit collar and placket with tonal buttons (4) olive chino waistband and slanted pocket with cotton twill stitching; row 2 (5) charcoal tailored trousers waistband and double pleats (6) indigo dark blue denim jeans metal rivet seam and front pocket (7) washed-black jean back pocket and gray seam with repurposed textured worn fabric (8) heather-stone performance tee breathable perforated knit with curved shoulder seam; row 3 (9) graphite running jogger pocket with subtle zipper and stretch fabric (10) matching charcoal suit jacket notch lapel beside a separate buttoned waistcoat (11) black matte puffer quilted baffling and front zipper (12) tobacco brown wool overshirt collar and chest pocket with visible heavy fibers. No words, no logos or people, use neutral substrate where visible. Clear boundaries at exactly quarter columns and thirds rows.
+```
 
 </details>

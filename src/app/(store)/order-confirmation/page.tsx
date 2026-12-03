@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { CircleCheck } from "lucide-react";
 import { CompleteCart } from "@/components/complete-cart";
-import { money } from "@/lib/catalog";
+import { displayMoney } from "@/lib/pricing";
 import { demoCookie, readDemoReceipt, sessionPattern, stripeCookie, uuidPattern, verifyStripeReceipt } from "@/lib/orders";
 import type { Receipt } from "@/lib/orders";
 
@@ -57,16 +57,16 @@ export default async function ConfirmationPage({ searchParams }: { searchParams:
   return (
     <div className="shell page-space confirmation">
       <CompleteCart id={receipt.id} ordered={receipt.items.map(({ productId, variantId, quantity }) => ({ productId, variantId, quantity }))} />
-      <CircleCheck size={36} className="mb-4" aria-hidden="true" />
+      <CircleCheck size={36} className="mb-4 confirmation-mark" aria-hidden="true" />
       <h1 className="page-title">{demo ? "Demo order placed" : "Test payment confirmed"}</h1>
       <p className="page-intro">{demo ? "Your demo order is complete. No payment was taken." : "Stripe verified your payment in test mode."}</p>
       <div className="panel mt-6">
         <h2 className="summary-title">Order summary</h2>
         <p className="checkout-summary-note break-all">Order reference {receipt.id}</p>
         <ul className="mt-2">{receipt.items.map((item) => <li className="summary-line" key={item.productId + "/" + item.variantId}>
-          <span>{item.name}<small className="checkout-summary-note block">{item.variant} · Qty {item.quantity}</small></span><span>{money(item.unitPrice * item.quantity)}</span>
+          <span>{item.name}<small className="checkout-summary-note block">{item.variant} · Qty {item.quantity}</small></span><span>{displayMoney(item.unitPrice * item.quantity, receipt.currency)}</span>
         </li>)}</ul>
-        <p className="summary-line summary-total"><span>{demo ? "Demo total" : "Test total"}</span><span>{money(receipt.total)}</span></p>
+        <p className="summary-line summary-total"><span>{demo ? "Demo total" : "Test total"} ({receipt.currency})</span><span>{displayMoney(receipt.total, receipt.currency)}</span></p>
       </div>
       <Link className="button mt-6" href="/shop">Continue shopping</Link>
     </div>

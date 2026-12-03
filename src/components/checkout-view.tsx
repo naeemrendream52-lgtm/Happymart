@@ -3,14 +3,18 @@
 import { useRef, useState } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCart } from "@/components/cart-provider";
 import { CartEmpty } from "@/components/cart-view";
 import { lineKey, resolveCart } from "@/lib/cart-lines";
-import { money } from "@/lib/catalog";
+import { usePricing } from "@/components/pricing-provider";
+import { displayMoney, localAmount } from "@/lib/pricing";
 import type { Product } from "@/lib/catalog";
 
 export function CheckoutView({ mode, canceled, products }: { products: Product[]; mode: "demo" | "stripe" | "configuration-error"; canceled: boolean }) {
   const { lines, ready } = useCart();
+  const pricing = usePricing();
+  const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const attempt = useRef<{ fingerprint: string; id: string } | null>(null);
@@ -18,7 +22,7 @@ export function CheckoutView({ mode, canceled, products }: { products: Product[]
   if (!ready) return <p className="mt-6" role="status">Loading your order summary…</p>;
   if (!lines.length) return <CartEmpty />;
 
-  const subtotal = items.reduce((total, item) => total + item.variant.price * item.quantity, 0);
+  const subtotal = items.reduce((total, item) => total + localAmount(item.variant.price, pricing) * item.quantity, 0);
   const available = lines.length === items.length && items.every((item) => item.quantity <= item.variant.stock);
   const demo = mode === "demo";
 
@@ -26,18 +30,20 @@ export function CheckoutView({ mode, canceled, products }: { products: Product[]
     event.preventDefault();
     if (busy || !available || mode === "configuration-error") return;
     const email = new FormData(event.currentTarget).get("email");
-    const fingerprint = JSON.stringify({ lines, email });
+    const quote = { currency: pricing.currency, subtotal };
+    const fingerprint = JSON.stringify({ lines, email, quote });
     setBusy(true);
     setError("");
     try {
       if (attempt.current?.fingerprint !== fingerprint) attempt.current = { fingerprint, id: crypto.randomUUID() };
       const response = await fetch("/api/checkout", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: attempt.current.id, lines, email }),
+        body: JSON.stringify({ id: attempt.current.id, lines, email, quote }),
       });
       const result = await response.json();
       if (!response.ok || typeof result.url !== "string") {
         setError(result.error ?? "Checkout could not start. Please try again.");
+        if (response.status === 409) router.refresh();
         setBusy(false);
         return;
       }
@@ -71,9 +77,9 @@ export function CheckoutView({ mode, canceled, products }: { products: Product[]
         <h2 className="summary-title" id="checkout-summary">Order summary</h2>
         <ul>{items.map((item) => <li className="summary-line" key={lineKey(item)}>
           <span>{item.product.name}<small className="checkout-summary-note block">{item.variant.name} · Qty {item.quantity}</small></span>
-          <span>{money(item.quantity * item.variant.price)}</span>
+          <span>{displayMoney(localAmount(item.variant.price, pricing) * item.quantity, pricing.currency)}</span>
         </li>)}</ul>
-        <p className="summary-line summary-total"><span>{demo ? "Demo total" : "Test total"}</span><span>{money(subtotal)}</span></p>
+        <p className="summary-line summary-total"><span>{demo ? "Demo total" : "Test total"} ({pricing.currency})</span><span>{displayMoney(subtotal, pricing.currency)}</span></p>
       </aside>
     </div>
   );

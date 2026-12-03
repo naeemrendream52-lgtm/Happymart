@@ -5,6 +5,7 @@ import { products as seedProducts } from "@/lib/catalog";
 import type { Product } from "@/lib/catalog";
 import type { CatalogImage, CatalogListing } from "@/lib/catalog-records";
 import { mediaUrl } from "@/lib/catalog-records";
+import { menswearCatalogVersion, retiredSampleIds } from "@/lib/catalog-upgrade";
 import { createCatalogMysqlPool, initializeMysqlCatalog, sqlInsertImage, sqlInsertProduct, withMysqlTransaction } from "./mysql-catalog-core.mjs";
 
 type ProductRow = RowDataPacket & { body: string; is_published: number; revision: number };
@@ -19,7 +20,25 @@ function catalogPool() {
     for (const product of seedProducts) {
       await connection.execute(sqlInsertProduct, [product.id, JSON.stringify(product), 1, 1]);
     }
-  }).then(() => pool).catch(async (error: unknown) => {
+  }).then(async () => {
+    const [applied] = await pool.execute<RowDataPacket[]>("SELECT version FROM catalog_setup WHERE version = ?", [menswearCatalogVersion]);
+    if (!applied.length) {
+      await withMysqlTransaction(pool, async (connection) => {
+        const [version] = await connection.execute<ResultSetHeader>("INSERT IGNORE INTO catalog_setup (version) VALUES (?)", [menswearCatalogVersion]);
+        if (!version.affectedRows) return;
+
+        const placeholders = retiredSampleIds.map(() => "?").join(", ");
+        await connection.execute(
+          "UPDATE catalog_products SET is_published = 0, revision = revision + 1 WHERE revision = 1 AND is_published = 1 AND id IN (" + placeholders + ")",
+          [...retiredSampleIds],
+        );
+        for (const product of seedProducts) {
+          await connection.execute(sqlInsertProduct + " ON DUPLICATE KEY UPDATE id = catalog_products.id", [product.id, JSON.stringify(product), 1, 1]);
+        }
+      });
+    }
+    return pool;
+  }).catch(async (error: unknown) => {
     await pool.end().catch(() => {});
     ready = undefined;
     throw error;

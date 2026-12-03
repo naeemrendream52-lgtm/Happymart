@@ -50,7 +50,9 @@ export function ProductEditor({ product, published, save }: {
             <h2 id="product-details">Product details</h2>
             <div className="field"><label htmlFor="product-name">Product name</label><input className="input" id="product-name" name="name" value={values.name} onChange={(e) => field("name", e.target.value)} required maxLength={90} /></div>
             <div className="field"><label htmlFor="product-category">Category</label><select className="input" id="product-category" name="category" value={values.category} onChange={(e) => field("category", e.target.value as typeof values.category)} required>
-              <option value="" disabled>Choose a category</option>{categories.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+              <option value="" disabled>Choose a category</option>
+              {product && !categories.some(({ id }) => id === product.category) && <option value={product.category}>Other (current category)</option>}
+              {categories.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
             </select></div>
             <div className="field"><label htmlFor="description">Description</label><textarea className="input" id="description" name="description" rows={5} value={values.description} onChange={(e) => field("description", e.target.value)} required maxLength={1600} /></div>
           </section>

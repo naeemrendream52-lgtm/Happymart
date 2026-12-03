@@ -17,6 +17,9 @@ export default defineConfig({
     url: baseURL,
     env: {
       STRIPE_SECRET_KEY: "",
+      STORE_FX_RATES: JSON.stringify({ PKR: 280.25, CAD: 1.25, JPY: 150 }),
+      STORE_DEFAULT_COUNTRY: "",
+      STOREFRONT_COUNTRY_HEADER: "",
       MYSQL_URL: "",
       SITE_URL: baseURL,
       NEXT_TELEMETRY_DISABLED: "1",
