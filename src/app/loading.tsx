@@ -1,0 +1,1 @@
+export default function Loading() { return <div className="shell inner-page" role="status"><div className="panel empty"><span className="spinner" aria-hidden="true"/> Loading Bazaar Lane…</div></div>; }
