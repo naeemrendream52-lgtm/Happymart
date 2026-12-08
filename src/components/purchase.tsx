@@ -69,10 +69,15 @@ export function Cart({samples}:{samples:Line[]}) {
       {state.error&&<button className="text-link" onClick={()=>setRefresh(value=>value+1)}>Retry order summary</button>}
     </aside></div>}</div>;
 }
-export function Checkout({buy,card,account}:{buy:boolean;card:boolean;account?:{name:string;email:string}}) {
+export function Checkout({buy,card,account}:{buy:boolean;card:boolean;account?:{name:string;email:string;addresses:{id:string;label:string;name:string;phone:string;address:string;city:string}[]}}) {
   const router=useRouter(),basket=useCart(),instant=useSyncExternalStore(noSubscription,buyLines,()=>empty);
   const lines=buy?instant:basket.filter(line=>line.selected);
-  const [city,setCity]=useLocalValue(cityKey,"Karachi"),[savedVoucher,setVoucher]=useLocalValue(voucherKey,"");
+  const [storedCity,setStoredCity]=useLocalValue(cityKey,"Karachi"),[savedVoucher,setVoucher]=useLocalValue(voucherKey,"");
+  const [addressId,setAddressId]=useState(account?.addresses[0]?.id??"");
+  const [cityOverride,setCityOverride]=useState<string>();
+  const savedAddress=account?.addresses.find(item=>item.id===addressId);
+  const city=cityOverride??savedAddress?.city??storedCity;
+  const setCity=(next:string)=>{setCityOverride(next);setStoredCity(next);};
   const [voucherDraft,setVoucherDraft]=useState<string>();
   const voucher=buy?voucherDraft??"":savedVoucher;
   const [method,setMethod]=useState("cod"),[submitting,setSubmitting]=useState(false),[error,setError]=useState(""),[refresh,setRefresh]=useState(0);
@@ -109,9 +114,20 @@ export function Checkout({buy,card,account}:{buy:boolean;card:boolean;account?:{
   }
   return <div className="shell inner-page"><p className="crumb"><Link href="/cart"><ChevronLeft size={14}/> Back to cart</Link></p><div className="page-intro"><h1>Checkout</h1><p>{account?"Place your order with your Bazaar Lane account.":"No account needed. Your order link will show every shipment."}</p></div>
     {!ready?<div className="panel empty" role="status">Loading your checkout…</div>:!lines.length?<div className="panel empty"><h2>No items selected</h2><Link href="/cart" className="button primary">Go to cart</Link></div>:<form className="purchase-layout" onSubmit={submit}>
-    <div className="stack"><section className="panel stack"><h2>Delivery details</h2><label>Full name<input name="name" autoComplete="name" required minLength={2} maxLength={100} defaultValue={account?.name}/></label>
-    <div className="two-fields"><label>Email address<input name="email" type="email" autoComplete="email" required maxLength={150} defaultValue={account?.email}/></label><label>Phone number<input name="phone" type="tel" autoComplete="tel" required minLength={10} maxLength={22}/></label></div>
-    <label>Street address<textarea name="address" autoComplete="street-address" required minLength={8} maxLength={250}/></label><CityPicker city={city} onCity={setCity}/><p className="muted">Country: Pakistan</p></section>
+    <div className="stack"><section className="panel stack"><h2>Delivery details</h2>
+    {account&&<div className="stack checkout-address-picker">
+      {account.addresses.length>0&&<label><span id="checkout-saved-address">Saved delivery address</span><select value={addressId} aria-labelledby="checkout-saved-address" onChange={event=>{setAddressId(event.target.value);setCityOverride(undefined);}}>
+        <option value="">Enter a different address</option>
+        {account.addresses.map(item=><option value={item.id} key={item.id}>{item.label} · {item.city}</option>)}
+      </select></label>}
+      <Link className="text-link" href="/account/addresses">Manage saved addresses</Link>
+    </div>}
+    <label>Email address<input name="email" type="email" autoComplete="email" required maxLength={150} defaultValue={account?.email}/></label>
+    <div className="stack" key={addressId}>
+      <label>Full name<input name="name" autoComplete="name" required minLength={2} maxLength={100} defaultValue={savedAddress?.name??account?.name}/></label>
+      <label>Phone number<input name="phone" type="tel" autoComplete="tel" required minLength={10} maxLength={23} defaultValue={savedAddress?.phone}/></label>
+      <label>Street address<textarea name="address" autoComplete="street-address" required minLength={8} maxLength={250} defaultValue={savedAddress?.address}/></label>
+    </div><CityPicker city={city} onCity={setCity}/><p className="muted">Country: Pakistan</p></section>
     <section className="panel stack"><h2>Payment method</h2><label className="choice"><input type="radio" name="payment-choice" value="cod" checked={method==="cod"} onChange={()=>setMethod("cod")}/> Cash on delivery</label><p className="muted">Pay the courier when each shipment arrives.</p>{card&&<label className="choice"><input type="radio" name="payment-choice" value="card" checked={method==="card"} onChange={()=>setMethod("card")}/> Card payment (Stripe test mode)</label>}</section></div>
     <aside className="panel summary stack"><h2>Order summary</h2>{lines.map(line=><div className="checkout-line" key={line.id}><div><strong>{line.name}</strong><p>{line.variant} · {line.seller} · Qty {line.quantity}</p></div><span>{money((state.quote?.priced.find(item=>item.id===line.id)?.unitPrice??line.price)*line.quantity)}</span></div>)}
       {voucher&&<p>Voucher <strong>{voucher}</strong> <button type="button" className="text-link" onClick={()=>buy?setVoucherDraft(""):setVoucher("")}>Remove</button></p>}

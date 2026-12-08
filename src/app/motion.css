@@ -1,0 +1,138 @@
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    --motion-ease: cubic-bezier(.2,.76,.25,1);
+    --motion-quick: 180ms;
+    --motion-enter: 560ms;
+  }
+
+  @keyframes rise-in {
+    from { opacity: .65; translate: 0 10px; }
+    to { opacity: 1; translate: 0 0; }
+  }
+
+  @keyframes hero-image-in {
+    from { opacity: .72; scale: 1.055; }
+    to { opacity: 1; scale: 1; }
+  }
+
+  @keyframes indicator-pop {
+    0% { scale: .85; }
+    60% { scale: 1.12; }
+    100% { scale: 1; }
+  }
+
+  @keyframes deal-spark {
+    0%, 100% { rotate: 0deg; }
+    35% { rotate: -9deg; }
+    65% { rotate: 7deg; }
+  }
+
+  .hero::before {
+    animation: hero-image-in 850ms var(--motion-ease) both;
+    transform-origin: 66% 55%;
+  }
+
+  .hero-copy > * {
+    animation: rise-in var(--motion-enter) var(--motion-ease) both;
+  }
+
+  .hero-copy h1 { animation-delay: 55ms; }
+  .hero-copy > p:not(.kicker) { animation-delay: 105ms; }
+  .hero-copy > .button { animation-delay: 155ms; }
+
+  .inner-page > .page-intro,
+  .inner-page > .product-detail,
+  .inner-page > .receipt,
+  .inner-page > .auth-panel {
+    animation: rise-in 360ms var(--motion-ease) both;
+  }
+
+  .notice,
+  .error-note {
+    animation: rise-in 220ms var(--motion-ease) both;
+  }
+
+  .quick b,
+  .save-toggle[aria-pressed="true"] svg,
+  .compare-toggle[aria-pressed="true"] svg,
+  .receipt-icon {
+    animation: indicator-pop 340ms var(--motion-ease) both;
+  }
+
+  .flash .bolt svg {
+    animation: deal-spark 720ms var(--motion-ease) 280ms 2;
+  }
+
+  .button,
+  .header-search button,
+  .save-toggle,
+  .quantity button,
+  .icon-button {
+    transition: background-color var(--motion-quick) ease, border-color var(--motion-quick) ease,
+      color var(--motion-quick) ease, box-shadow var(--motion-quick) ease,
+      background-position 300ms var(--motion-ease), scale var(--motion-quick) var(--motion-ease);
+  }
+
+  .button:active:not(:disabled),
+  .header-search button:active,
+  .save-toggle:active,
+  .quantity button:active:not(:disabled),
+  .icon-button:active {
+    scale: .97;
+  }
+
+  .header-search,
+  .product-card,
+  .category-tiles a,
+  .inventory-stats a,
+  .variant-buttons label {
+    transition: box-shadow 230ms ease, border-color 230ms ease, background-color 230ms ease,
+      transform 230ms var(--motion-ease);
+  }
+
+  .header-search:focus-within {
+    box-shadow: 0 0 0 3px #ffd07180, 0 8px 16px #17082036;
+  }
+
+  .product-photo img {
+    transition: scale 450ms var(--motion-ease);
+  }
+
+  .cat-icon,
+  .browse-link svg,
+  .hero .button svg,
+  .quick a > svg {
+    transition: translate 200ms var(--motion-ease), scale 200ms var(--motion-ease);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .product-card:hover,
+    .category-tiles a:hover,
+    .inventory-stats a:hover {
+      transform: translateY(-4px);
+    }
+
+    .product-card:hover .product-photo img { scale: 1.055; }
+    .category-tiles a:hover .cat-icon { scale: 1.08; }
+    .quick a:hover > svg { translate: 0 -2px; }
+    .browse-link:hover svg,
+    .hero .button:hover svg { translate: 3px 0; }
+    .button.primary:hover:not(:disabled) { box-shadow: 0 5px 12px #ad763a38; }
+  }
+
+  @supports (animation-timeline: view()) {
+    .home .section-head,
+    .home .category-tiles > a,
+    .home .product-grid > .product-card {
+      animation: rise-in linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 36%;
+    }
+
+    .home .section-head:focus-within,
+    .home .category-tiles > a:focus-visible,
+    .home .product-grid > .product-card:focus-within {
+      animation: none;
+    }
+  }
+}

@@ -4,6 +4,7 @@ import type { Prisma } from "@prisma/client";
 import { db } from "./db";
 import { activeDeal, productPrice, publicProduct } from "./catalog";
 import { cities, isCity } from "./presentation";
+import { validDeliveryPhone } from "./delivery";
 import { receiptToken } from "./auth";
 export class CommerceError extends Error {}
 type Line = {id:string;quantity:number};
@@ -52,7 +53,7 @@ export async function placeOrder(raw: Record<string,unknown>,buyerId?:string) {
   const key = getText(raw.key,60);
   if (!/^[0-9a-f-]{36}$/.test(key)) throw new CommerceError("Refresh checkout and try again.");
   const delivery: Delivery = {name:getText(raw.name,100),email:getText(raw.email,150).toLowerCase(),phone:getText(raw.phone,30),address:getText(raw.address,250),city:input.city};
-  if (delivery.name.length<2 || delivery.address.length<8 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(delivery.email) || !/^\+?[\d ()-]{9,22}$/.test(delivery.phone) || delivery.phone.replace(/\D/g,"").length<10) throw new CommerceError("Enter a valid name, email, Pakistani phone number and street address.");
+  if (delivery.name.length<2 || delivery.address.length<8 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(delivery.email) || !validDeliveryPhone(delivery.phone)) throw new CommerceError("Enter a valid name, email, Pakistani phone number and street address.");
   const paymentMethod = raw.method === "card" ? "card" : "cod";
   if (paymentMethod==="card"&&!cardEnabled()) throw new CommerceError("Card checkout is unavailable.");
   const fingerprint = createHash("sha256").update(JSON.stringify({input,delivery,paymentMethod,buyerId})).digest("hex");

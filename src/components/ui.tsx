@@ -5,7 +5,7 @@ import { ShoppingBag } from "lucide-react";
 import { useCart } from "./cart-state";
 export function CartLink() {
   const count=useCart().reduce((sum,line)=>sum+line.quantity,0);
-  return <Link href="/cart" className="cart-link" aria-label={`Cart, ${count} items`}><ShoppingBag size={22}/><span>Cart</span><b>{count}</b></Link>;
+  return <Link href="/cart" className="cart-link" aria-label={`Cart, ${count} items`}><ShoppingBag size={22}/><span>Cart</span><b key={count}>{count}</b></Link>;
 }
 export function DealClock({end}:{end:number}) {
   const [remaining,setRemaining]=useState<number|null>(null);

@@ -1,4 +1,7 @@
 import { PrismaClient } from "@prisma/client";
+import { expandedCatalog } from "./catalog-expansion.mjs";
+import { departmentCatalog } from "./department-catalog.mjs";
+import { bulkProductCount,seedBulkCatalog } from "./bulk-catalog.mjs";
 import { randomBytes, scryptSync } from "node:crypto";
 const db = new PrismaClient();
 const catalog = [
@@ -312,8 +315,21 @@ try {
       });
     }
   }
+  for (const group of [...expandedCatalog,...departmentCatalog]) {
+    const category=await db.category.upsert({where:{slug:slug(group.category)},update:{},create:{slug:slug(group.category),name:group.category}});
+    const seller=await db.seller.findUniqueOrThrow({where:{slug:slug(group.seller)}});
+    for (const item of group.products) {
+      const productSlug=slug(item.name);
+      await db.product.upsert({where:{slug:productSlug},update:{},create:{
+        slug:productSlug,name:item.name,brand:group.seller,description:item.description,specs:JSON.stringify(item.specs),
+        image:"/catalog/"+item.image+".webp",categoryId:category.id,sellerId:seller.id,
+        variants:{create:{label:item.variant,price:item.price,stock:item.stock}},
+      }});
+    }
+  }
   await db.voucher.upsert({where:{code:"LANE500"},update:{},create:{code:"LANE500",amount:500,minSubtotal:3000,startsAt:days(-1),endsAt:days(60)}});
-  console.log("Bazaar Lane demo is ready: 48 products, six sellers, and voucher LANE500.");
+  await seedBulkCatalog(db);
+  console.log("Bazaar Lane demo is ready: "+(158+bulkProductCount)+" products across 21 categories, six sellers, and voucher LANE500.");
 } finally {
   await db.$disconnect();
 }
