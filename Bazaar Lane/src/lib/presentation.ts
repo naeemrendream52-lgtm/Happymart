@@ -1,3 +1,5 @@
+import { parseProductMediaPath } from "./product-media";
+
 export const cities = {
   Karachi: { fee: 149, eta: "1–2 business days" },
   Lahore: { fee: 179, eta: "2–3 business days" },
@@ -18,6 +20,8 @@ export const storeCategories = [
   ["beauty","Beauty"],["home","Home"],["groceries","Groceries"],
 ];
 export const shipmentStatuses = ["Placed", "Packed", "Shipped", "Delivered"] as const;
+const pakistanDateTime = new Intl.DateTimeFormat("en-PK", {dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Karachi"});
+export function formatPakistanDateTime(date:Date) { return pakistanDateTime.format(date)+" PKT"; }
 export function catalogImage(value: string) {
-  return /^\/catalog\/\d{1,2}\.webp$/.test(value) || /^https:\/\//.test(value) ? value : "/product-placeholder.svg";
+  return /^\/catalog\/\d{1,3}\.webp$/.test(value) || /^https:\/\//.test(value) || parseProductMediaPath(value) ? value : "/product-placeholder.svg";
 }
