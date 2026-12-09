@@ -5,6 +5,8 @@ import { Empty,ProductGrid } from "./store";
 type Query=Record<string,string|string[]|undefined>;
 export async function Listing({params,scope,path,title,subtitle}:{params:Query;scope?:{sellerId?:string;category?:string};path:string;title:string;subtitle?:string}) {
   const [menu,result]=await Promise.all([categories(),listProducts(params,scope)]);
+  const pageNumbers=[...new Set([1,result.page-1,result.page,result.page+1,result.totalPages])]
+    .filter(page=>page>=1&&page<=result.totalPages).sort((a,b)=>a-b);
   function pageLink(page:number) {
     const query=new URLSearchParams();
     Object.entries(params).forEach(([key,value])=>{if(typeof value==="string"&&key!=="page"&&value) query.set(key,value);});
@@ -21,6 +23,6 @@ export async function Listing({params,scope,path,title,subtitle}:{params:Query;s
       <button className="button primary">Apply filters</button><Link href={path} className="text-link">Reset all filters</Link>
     </form></aside><section aria-label="Search results"><div className="listing-bar"><p>{result.total} {result.total===1?"product":"products"}{result.q&&<> for <strong>“{result.q}”</strong></>}</p>{result.totalPages>1&&<p>Page {result.page} of {result.totalPages}</p>}</div>
     {result.items.length?<ProductGrid items={result.items}/>:<Empty title="No products found"><p>Try a broader search or clear your filters.</p><Link href={path} className="button primary">Clear filters</Link></Empty>}
-    {result.totalPages>1&&<nav className="pagination" aria-label="Product pages">{result.page>1&&<Link href={pageLink(result.page-1)} aria-label="Previous page"><ChevronLeft size={18}/></Link>}{Array.from({length:result.totalPages},(_,i)=><Link href={pageLink(i+1)} key={i} aria-current={result.page===i+1?"page":undefined}>{i+1}</Link>)}{result.page<result.totalPages&&<Link href={pageLink(result.page+1)} aria-label="Next page"><ChevronRight size={18}/></Link>}</nav>}
+    {result.totalPages>1&&<nav className="pagination" aria-label="Product pages">{result.page>1&&<Link href={pageLink(result.page-1)} aria-label="Previous page"><ChevronLeft size={18}/></Link>}{pageNumbers.map((page,index)=><span className="pagination-part" key={page}>{index>0&&page>pageNumbers[index-1]+1&&<span aria-hidden="true">…</span>}<Link href={pageLink(page)} aria-current={result.page===page?"page":undefined}>{page}</Link></span>)}{result.page<result.totalPages&&<Link href={pageLink(result.page+1)} aria-label="Next page"><ChevronRight size={18}/></Link>}</nav>}
     </section></div></div>;
 }

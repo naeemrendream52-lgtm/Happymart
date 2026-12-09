@@ -1,7 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-export function ManageForm({endpoint,action,id,label,children,editOnCreate=false}:{endpoint:"seller"|"admin";action:string;id?:string;label:string;children:React.ReactNode;editOnCreate?:boolean}) {
+export function ManageForm({endpoint,action,id,label,children,editOnCreate=false}:{endpoint:"seller"|"admin"|"reviews"|"returns"|"addresses";action:string;id?:string;label:string;children?:React.ReactNode;editOnCreate?:boolean}) {
   const router=useRouter();
   const [status,setStatus]=useState({busy:false,error:"",success:""});
   async function submit(event:React.FormEvent<HTMLFormElement>) {
